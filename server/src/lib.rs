@@ -115,6 +115,7 @@ impl StateInner {
                         .synchronous(sea_orm::sqlx::sqlite::SqliteSynchronous::Normal)
                         .pragma("temp_store", "memory")
                         .pragma("mmap_size", "30000000000")
+                        .optimize_on_close(true, None) // See https://www.sqlite.org/pragma.html#pragma_optimize
                 });
                 Database::connect(opts)
                     .await
@@ -250,6 +251,10 @@ pub async fn run_migrations(config: Config) -> Result<()> {
     let state = StateInner::new(config).await;
     let db = state.database().await?;
     Migrator::up(db, None).await?;
+
+    if db.get_database_backend() == sea_orm::DatabaseBackend::Sqlite {
+        db.execute_unprepared("pragma optimize=0x10002;").await?;
+    }
 
     Ok(())
 }
